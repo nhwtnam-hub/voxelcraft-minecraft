@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxelCraft — Minecraft 3D Trình Duyệt</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="crosshair"></div>
+  <div id="damage-flash"></div>
+  <div id="toast"></div>
+
+  <div id="top-bar">
+    <div id="debug-hud"></div>
+    <div id="controls-hint">
+      <kbd>WASD</kbd> Đi · <kbd>Space</kbd> Nhảy/Bay · <kbd>LMB/RMB</kbd> Đào/Đặt · <kbd>E</kbd> Chế tạo · <kbd>G</kbd> Đổi khung giờ · <kbd>F3</kbd> Thông số · <kbd>ESC</kbd> Menu
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <div id="item-label"></div>
+    <div id="status-bars">
+      <div class="bar-group" id="health-bar"></div>
+      <div class="bar-group" id="hunger-bar"></div>
+    </div>
+    <div id="hotbar"></div>
+  </div>
+
+  <!-- Title & Pause Menu -->
+  <div id="menu-overlay" class="overlay">
+    <div class="menu-card">
+      <div class="game-logo">
+        <h1>VOXELCRAFT</h1>
+        <p id="menu-subtitle">Thế giới khối vuông 3D — Sinh tồn &amp; Sáng tạo</p>
+      </div>
+
+      <button id="btn-play" class="btn btn-primary">▶ Bắt đầu chơi</button>
+
+      <div class="setting-row">
+        <span>Chế độ chơi</span>
+        <select id="sel-mode">
+          <option value="survival">Sinh tồn (Survival)</option>
+          <option value="creative">Sáng tạo (Creative — Bay &amp; Full Block)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>Đồ họa Shader</span>
+        <select id="sel-shader">
+          <option value="ultra" selected>✨ Siêu thực Ultra (PBR 32× + God Rays + Bóng 2K)</option>
+          <option value="balanced">🌤 Cân bằng (PBR + Nước Shader + Bóng 1K)</option>
+          <option value="classic">🧱 Cổ điển (Nhẹ nhất)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>Tầm nhìn (Chunks): <b id="lbl-render">5</b></span>
+        <input id="rng-render" type="range" min="3" max="8" value="5" />
+      </div>
+
+      <div class="setting-row">
+        <span>Hạt giống thế giới (Seed)</span>
+        <input id="inp-seed" type="text" value="2026" maxlength="20" />
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-time" class="btn">☀ Đổi Ngày / Đêm</button>
+        <button id="btn-mute" class="btn">🔊 Âm thanh: Bật</button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-music" class="btn">🎵 Nhạc nền: Bật</button>
+        <button id="btn-save" class="btn">💾 Lưu thế giới</button>
+      </div>
+      <button id="btn-new" class="btn btn-danger">🌍 Tạo thế giới mới</button>
+
+      <div class="key-legend">
+        <div><b>WASD / Shift</b>: Đi / Chạy nhanh</div>
+        <div><b>Space (x2)</b>: Nhảy / Bay (Sáng tạo)</div>
+        <div><b>Chuột trái</b>: Đào khối / Đánh quái</div>
+        <div><b>Chuột phải</b>: Đặt khối / Kích TNT</div>
+        <div><b>1–9 / Cuộn chuột</b>: Chọn vật phẩm</div>
+        <div><b>E / F3 / M</b>: Chế tạo / FPS / Tắt tiếng</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory & Crafting Modal -->
+  <div id="inv-modal" class="hidden">
+    <div class="inv-panel">
+      <div class="inv-header">
+        <div class="inv-tabs">
+          <button id="tab-craft" class="tab-btn active">⚒ Chế tạo &amp; Túi đồ</button>
+          <button id="tab-creative" class="tab-btn">🧱 Kho khối (Sáng tạo)</button>
+        </div>
+        <button id="btn-close-inv" class="btn" style="padding:5px 12px;font-size:13px;">Đóng (E)</button>
+      </div>
+      <div class="inv-body">
+        <div id="inv-section-craft">
+          <div class="section-title">Công thức chế tạo (nhấn để chế tạo ngay)</div>
+          <div id="recipe-list" class="recipe-grid"></div>
+        </div>
+        <div id="inv-section-creative" style="display:none;">
+          <div class="section-title">Nhấn vào khối để đưa vào ô Hotbar đang chọn</div>
+          <div id="creative-list" class="palette-grid"></div>
+        </div>
+        <div>
+          <div class="section-title">Thanh Hotbar hiện tại (nhấn để chọn ô)</div>
+          <div id="inv-hotbar" class="inv-hotbar-preview"></div>
+        </div>
+        <div>
+          <div class="section-title">Kho đồ dự trữ (nhấn để đổi lên ô Hotbar đang chọn)</div>
+          <div id="inv-storage" class="palette-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/noise.js"></script>
+  <script src="js/blocks.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
