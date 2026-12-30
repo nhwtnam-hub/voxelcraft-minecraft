@@ -4,13 +4,20 @@ Game Minecraft 3D chạy trực tiếp trên trình duyệt bằng **WebGL2 + We
 
 ## Tính năng nổi bật
 
-- **Đồ họa PBR 32×32 + Ultra Shader (BSL / Complementary style)**:
-  - Bộ texture procedural **Faithful 32×32** với 3 lớp **Albedo + Normal Map + Specular/Emission Map**.
-  - **Bóng đổ mặt trời 2K thời gian thực** (12-tap Vogel Disk PCF) + bóng mây trôi trên địa hình.
-  - **Nước quang học (Optical Water)**: Đọc độ sâu đáy nước từ Depth Buffer, sóng FBM hữu cơ, bọt sóng trắng vỗ bờ, phản chiếu bầu trời & mây (Fresnel), vân sáng đáy nước (*caustics*).
-  - **Mây thể tích 4 tầng**, bầu trời tán xạ Rayleigh/Mie, **tia nắng xuyên tán lá (Volumetric God Rays)**, **Bloom + ACES Filmic**, đêm đầy sao & Dải Ngân Hà.
-  - **Đuốc chiếu sáng động (OptiFine style)** khi cầm trên tay.
-  - 3 mức đồ họa trong menu (`ESC`): *Siêu thực Ultra*, *Cân bằng*, *Cổ điển*.
+- **Đồ họa Ultra 5.0 (đủ 12 kỹ thuật điện ảnh 3D)**:
+  1. **Procedural Noise**: Texture Faithful 32×32 FBM + nhiễu vi mô theo tọa độ thế giới.
+  2. **Normal Map**: Bản đồ pháp tuyến nổi 3D Sobel 512×512 + gợn sóng vũng mưa.
+  3. **Roughness Map**: Phân biệt độ bóng vùng khô / bờ ẩm / **vũng nước mưa bóng gương**.
+  4. **Ambient Occlusion**: Voxel AO theo góc + **Screen-Space Ambient Occlusion (SSAO)** thời gian thực.
+  5. **HDRI Sky**: Bầu trời tán xạ Rayleigh/Mie + mây thể tích 4 tầng + Dải Ngân Hà + thời tiết động.
+  6. **Soft Shadows**: Bóng đổ 2K (16-tap Vogel Disk PCF) + bóng mây trôi trên đồng cỏ.
+  7. **Planar Reflection**: Render FBO gương phản chiếu trực tiếp **cây cối, núi non, nhà cửa, sinh vật & mây thật** xuống mặt hồ.
+  8. **Subsurface Scattering**: Ánh nắng xuyên sáng qua tán lá, cỏ hoa và đỉnh sóng nước.
+  9. **Particles**: Hạt mưa rơi + giọt bắn bật nảy, bọt nước văng khi lội/chạy, phấn hoa nắng & đom đóm đêm.
+  10. **Volumetric Light**: Tia nắng **36-tap God Rays** xuyên qua tán lá và vách núi.
+  11. **Motion Blur**: Mờ chuyển động theo chiều sâu camera & tốc độ chạy nhanh (`Shift`).
+  12. **Color Grade**: Cân màu phim ACES Filmic + Kodak Split-Tone + Dual-Pass Bloom.
+  - Phím **`G`** đổi 4 khung giờ · Phím **`R`** đổi 3 thời tiết (*Nắng đẹp / Sau cơn mưa / Mưa rào*) · **Đuốc chiếu sáng động (OptiFine)** khi cầm trên tay.
 - **Vật phẩm 3D Extruded Pixel-Art 16×16**:
   - Cúp gỗ/đá/sắt, Kiếm gỗ/đá, Đuốc 3D lửa nhấp nháy, Thịt nướng, Kim cương, Thỏi sắt, Than đá... đều dựng nổi 3D từng pixel cho cả góc nhìn cầm tay lẫn vật phẩm rơi trên mặt đất.
 - **Thế giới vô tận & Sinh vật**:

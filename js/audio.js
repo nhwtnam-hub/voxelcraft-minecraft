@@ -34,12 +34,15 @@
       this.waterFilter = null;
       this.caveGain = null;
       this.uwGain = null;
+      this.rainGain = null;
+      this.rainFilter = null;
 
       // Timers
       this.birdTimer = 2.0;
       this.cricketTimer = 0.5;
       this.dripTimer = 3.0;
       this.torchTimer = 0.2;
+      this.thunderTimer = 9.0;
       this.musicTimer = 2.2;
       this.chordIndex = 0;
       this.envPhase = 0;
@@ -188,6 +191,11 @@
       // 4. Underwater Muffled Pressure Wash
       const uw = makeLoop(this.brownBuf, 'bandpass', 180, 0.8);
       this.uwGain = uw.g;
+
+      // 5. Realistic Stereo Falling Rain Patters
+      const rain = makeLoop(this.pinkBuf, 'bandpass', 1850, 0.55);
+      this.rainFilter = rain.flt;
+      this.rainGain = rain.g;
     }
 
     setMuted(m) {
@@ -302,7 +310,7 @@
       const now = this.ctx.currentTime;
       this.envPhase += dt;
 
-      const { underwater, inCave, nearWater, isNight, altitude, holdingTorch } = env;
+      const { underwater, inCave, nearWater, isNight, altitude, holdingTorch, raining } = env;
 
       // Smooth underwater lowpass muffling!
       const targetCutoff = underwater ? 360 : 20000;
@@ -313,7 +321,7 @@
       // 1. Forest Wind / Mountain Breeze (LFO-modulated pitch & gust swell)
       const gust = 0.65 + 0.35 * Math.sin(this.envPhase * 0.37) * Math.cos(this.envPhase * 0.21);
       const altBoost = Math.max(0, Math.min(1, (altitude - 26) / 24)) * 0.055;
-      const windVol = (underwater || inCave) ? 0.0001 : (0.042 + altBoost) * gust;
+      const windVol = (underwater || inCave) ? 0.0001 : ((raining ? 0.07 : 0.042) + altBoost) * gust;
       this.windGain.gain.setTargetAtTime(windVol, now, 0.35);
       this.windFilter.frequency.setTargetAtTime(320 + gust * 340 + altBoost * 1800, now, 0.4);
 
@@ -327,10 +335,28 @@
       this.caveGain.gain.setTargetAtTime(inCave && !underwater ? 0.14 : 0.0001, now, 0.4);
       this.uwGain.gain.setTargetAtTime(underwater ? 0.22 : 0.0001, now, 0.12);
 
+      // 4. Falling Rain Ambience (muffled inside caves)
+      if (this.rainGain) {
+        const rVol = (raining && !underwater) ? (inCave ? 0.032 : 0.16) : 0.0001;
+        this.rainGain.gain.setTargetAtTime(rVol, now, 0.35);
+        this.rainFilter.frequency.setTargetAtTime(inCave ? 480 : 1950 + gust * 450, now, 0.35);
+      }
+
       if (this.muted || underwater) return;
 
-      // 4. Songbirds chirping in sunny daytime outdoors!
-      if (!isNight && !inCave) {
+      // Distant rolling thunder during rainstorms
+      if (raining && !inCave) {
+        this.thunderTimer -= dt;
+        if (this.thunderTimer <= 0) {
+          this.thunderTimer = 11 + Math.random() * 14;
+          const pan = (Math.random() - 0.5) * 1.4;
+          this._noiseBurst({ buf: 'brown', type: 'lowpass', freq: 140, freqEnd: 42, dur: 2.6, attack: 0.18, vol: 0.26, pan, wet: 0.85 });
+          this._tone({ f0: 68, f1: 28, dur: 1.6, attack: 0.08, vol: 0.14, wave: 'sine', pan, wet: 0.75 });
+        }
+      }
+
+      // 5. Songbirds chirping in sunny daytime outdoors!
+      if (!isNight && !inCave && !raining) {
         this.birdTimer -= dt;
         if (this.birdTimer <= 0) {
           this.birdTimer = 3.2 + Math.random() * 5.8;

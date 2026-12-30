@@ -19,6 +19,8 @@
       this.entities = new EntityManager();
 
       this.mode = 'survival'; // 'survival' | 'creative'
+      this.weather = 'sunny'; // 'sunny' | 'after_rain' | 'rain'
+      this.sprintFactor = 0;
       this.renderDist = 5;
       this.dayTime = 0.085; // golden morning sun angle for dramatic shadows & god rays
       this.time = 0;
@@ -200,6 +202,8 @@
       const btnPlay = document.getElementById('btn-play');
       const selMode = document.getElementById('sel-mode');
       const selShader = document.getElementById('sel-shader');
+      const selWeather = document.getElementById('sel-weather');
+      const selBlur = document.getElementById('sel-blur');
       const rngRender = document.getElementById('rng-render');
       const lblRender = document.getElementById('lbl-render');
       const btnTime = document.getElementById('btn-time');
@@ -231,8 +235,21 @@
       if (selShader) {
         selShader.addEventListener('change', () => {
           this.renderer.setShaderPreset(selShader.value);
-          const names = { ultra: '✨ BSL Shader Siêu thực', balanced: '🌤 Shader Cân bằng', classic: '🧱 Đồ họa Cổ điển' };
+          const names = { ultra: '✨ Ultra 5.0 (12 Kỹ thuật Shader)', balanced: '🌤 Shader Cân bằng', classic: '🧱 Đồ họa Cổ điển' };
           this.showToast('Đã chuyển: ' + (names[selShader.value] || selShader.value));
+        });
+      }
+
+      if (selWeather) {
+        selWeather.addEventListener('change', () => {
+          this.setWeather(selWeather.value);
+        });
+      }
+
+      if (selBlur) {
+        selBlur.addEventListener('change', () => {
+          this.renderer.motionBlurEnabled = selBlur.value === 'on';
+          this.showToast(this.renderer.motionBlurEnabled ? '⚡ Motion Blur: BẬT' : 'Motion Blur: TẮT');
         });
       }
 
@@ -361,6 +378,10 @@
         }
         if (e.code === 'KeyG' && !e.repeat) {
           this.cycleLightingMood();
+          return;
+        }
+        if (e.code === 'KeyR' && !e.repeat) {
+          this.cycleWeather();
           return;
         }
         if (e.code === 'KeyM') {
@@ -663,12 +684,17 @@
       const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
       const targetFov = (sprinting && moveF > 0) ? 81 : 72;
       this.fovCurrent += (targetFov - this.fovCurrent) * Math.min(1, dt * 10);
+      const targetSprint = ((sprinting && moveF > 0) || (p.flying && (moveF !== 0 || moveR !== 0))) ? 1.0 : 0.0;
+      this.sprintFactor += (targetSprint - this.sprintFactor) * Math.min(1, dt * 7);
 
       const feetBlock = this.world.getBlock(Math.floor(p.x), Math.floor(p.y + 0.2), Math.floor(p.z));
       const headBlock = this.world.getBlock(Math.floor(p.x), Math.floor(p.y + 1.56), Math.floor(p.z));
       const wasInWater = p.inWater;
       p.inWater = (feetBlock === BLOCK.WATER || headBlock === BLOCK.WATER);
-      if (p.inWater && !wasInWater) audio.playSplash();
+      if (p.inWater && !wasInWater) {
+        audio.playSplash(true);
+        this.particles.spawnWaterSplash(p.x, p.y + 0.4, p.z, 16, 1.25);
+      }
 
       if (feetBlock === BLOCK.LAVA && this.mode === 'survival' && Math.random() < dt * 2.2) {
         this._damagePlayer(3);
@@ -775,10 +801,15 @@
           this.stepDist = 0;
           if (p.inWater) {
             audio.playStep('water', sprinting);
+            this.particles.spawnWaterSplash(p.x, p.y + 0.25, p.z, sprinting ? 10 : 6, sprinting ? 1.1 : 0.75);
           } else {
             const underId = this.world.getBlock(Math.floor(p.x), Math.floor(p.y - 0.2), Math.floor(p.z));
             const def = BLOCK_DEF[underId];
             audio.playStep(def ? def.sound : 'stone', sprinting);
+            // Wet puddle water splash when running after/during rain!
+            if (this.weather !== 'sunny' && sprinting) {
+              this.particles.spawnWaterSplash(p.x, p.y + 0.08, p.z, 5, 0.7);
+            }
           }
         }
       }
@@ -877,6 +908,25 @@
         this.showToast('🌅 Bình minh vàng rực');
       }
       this._updateDebugHUD();
+    }
+
+    setWeather(w) {
+      this.weather = w;
+      const sel = document.getElementById('sel-weather');
+      if (sel) sel.value = w;
+      const labels = {
+        sunny: '☀ Thời tiết: Nắng đẹp (Nước gương + God Rays)',
+        after_rain: '💧 Thời tiết: Sau cơn mưa (Vũng nước bóng gương!)',
+        rain: '🌧 Thời tiết: Mưa rào (Hạt mưa + Sóng vũng + Sấm)'
+      };
+      this.showToast(labels[w] || w);
+      this._updateDebugHUD();
+    }
+
+    cycleWeather() {
+      const order = ['sunny', 'after_rain', 'rain'];
+      const next = order[(order.indexOf(this.weather) + 1) % order.length];
+      this.setWeather(next);
     }
 
     _renderStatusBars() {
@@ -1048,18 +1098,19 @@
       }
 
       const isNight = this.dayTime > 0.52 && this.dayTime < 0.96;
+      const isRaining = this.weather === 'rain';
 
       if (!this.started) {
         // Cinematic slow camera orbit on title screen with ambient sun motes!
         this.player.yaw += dt * 0.14;
         this.world.updateChunks(this.player.x, this.player.z, this.renderDist, 2);
-        this.particles.spawnAmbient(dt, this.world, this.player, isNight, this.dayTime);
+        this.particles.spawnAmbient(dt, this.world, this.player, isNight, this.dayTime, isRaining);
         this.particles.update(dt, this.world);
       } else if (!this.paused && !this.invOpen) {
         this._updatePlayerPhysics(dt);
         this._updateMining(dt);
         this.world.updateChunks(this.player.x, this.player.z, this.renderDist, 2);
-        this.particles.spawnAmbient(dt, this.world, this.player, isNight, this.dayTime);
+        this.particles.spawnAmbient(dt, this.world, this.player, isNight, this.dayTime, isRaining);
         this.particles.update(dt, this.world);
         this.entities.update(
           dt, this.world, this.player, isNight, this.mode === 'creative',
@@ -1100,7 +1151,8 @@
           nearWater: this.nearWaterFactor,
           isNight,
           altitude: this.player.y,
-          holdingTorch: !!(heldNow && heldNow.id === BLOCK.TORCH)
+          holdingTorch: !!(heldNow && heldNow.id === BLOCK.TORCH),
+          raining: isRaining
         });
 
         // Survival natural health regeneration & gentle hunger drain
@@ -1153,7 +1205,9 @@
         selectedBlock: held ? held.id : BLOCK.AIR,
         handSwing: this.handSwing,
         walkBob: this.walkBob,
-        showHand: this.started && !this.paused && !this.invOpen
+        showHand: this.started && !this.paused && !this.invOpen,
+        weather: this.weather,
+        sprintFactor: this.sprintFactor
       });
 
       requestAnimationFrame((t) => this._loop(t));

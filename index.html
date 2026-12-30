@@ -15,7 +15,7 @@
   <div id="top-bar">
     <div id="debug-hud"></div>
     <div id="controls-hint">
-      <kbd>WASD</kbd> Đi · <kbd>Space</kbd> Nhảy/Bay · <kbd>LMB/RMB</kbd> Đào/Đặt · <kbd>E</kbd> Chế tạo · <kbd>G</kbd> Đổi khung giờ · <kbd>F3</kbd> Thông số · <kbd>ESC</kbd> Menu
+      <kbd>WASD</kbd> Đi · <kbd>Shift</kbd> Chạy · <kbd>Space</kbd> Nhảy/Bay · <kbd>E</kbd> Chế tạo · <kbd>G</kbd> Giờ · <kbd>R</kbd> Thời tiết · <kbd>F3</kbd> FPS · <kbd>ESC</kbd> Menu
     </div>
   </div>
 
@@ -49,9 +49,26 @@
       <div class="setting-row">
         <span>Đồ họa Shader</span>
         <select id="sel-shader">
-          <option value="ultra" selected>✨ Siêu thực Ultra (PBR 32× + God Rays + Bóng 2K)</option>
-          <option value="balanced">🌤 Cân bằng (PBR + Nước Shader + Bóng 1K)</option>
+          <option value="ultra" selected>✨ Siêu thực Ultra 5.0 (12 Kỹ thuật + Nước gương)</option>
+          <option value="balanced">🌤 Cân bằng (Nước gương + Bóng 1K)</option>
           <option value="classic">🧱 Cổ điển (Nhẹ nhất)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>Thời tiết (phím R)</span>
+        <select id="sel-weather">
+          <option value="sunny" selected>☀ Nắng đẹp (Nước gương + God Rays)</option>
+          <option value="after_rain">💧 Sau cơn mưa (Vũng nước bóng gương)</option>
+          <option value="rain">🌧 Mưa rào (Hạt mưa + Sóng vũng + Sấm)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>Motion Blur (Mờ chuyển động)</span>
+        <select id="sel-blur">
+          <option value="on" selected>⚡ Bật (Mượt &amp; Cảm giác tốc độ)</option>
+          <option value="off">Tắt</option>
         </select>
       </div>
 

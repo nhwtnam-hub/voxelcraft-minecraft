@@ -34,10 +34,35 @@
   };
 
   class ParticleSystem {
-    constructor(maxParticles = 380) {
+    constructor(maxParticles = 460) {
       this.max = maxParticles;
       this.list = [];
       this.ambientTimer = 0;
+      this.rainTimer = 0;
+    }
+
+    // Sparkling water spray droplets when running/jumping/splashing in water or wet puddles!
+    spawnWaterSplash(x, y, z, count = 10, intensity = 1.0) {
+      for (let i = 0; i < count; i++) {
+        if (this.list.length >= this.max) this.list.shift();
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (1.2 + Math.random() * 2.4) * intensity;
+        this.list.push({
+          x: x + (Math.random() - 0.5) * 0.5,
+          y: y + 0.05 + Math.random() * 0.2,
+          z: z + (Math.random() - 0.5) * 0.5,
+          vx: Math.cos(ang) * spd,
+          vy: (2.2 + Math.random() * 2.8) * intensity,
+          vz: Math.sin(ang) * spd,
+          size: 0.055 + Math.random() * 0.045,
+          r: 0.85, g: 0.96, b: 1.05,
+          life: 0.35 + Math.random() * 0.32,
+          maxLife: 0.67,
+          gravity: 14,
+          emissive: false,
+          alpha: 0.82
+        });
+      }
     }
 
     spawnBlockBreak(x, y, z, blockId, count = 14) {
@@ -102,7 +127,33 @@
       }
     }
 
-    spawnAmbient(dt, world, player, isNight, dayTime) {
+    spawnAmbient(dt, world, player, isNight, dayTime, raining = false) {
+      // Falling translucent silver-blue rain streaks & surface impact splashes!
+      if (raining) {
+        this.rainTimer -= dt;
+        const dropsToSpawn = Math.min(18, Math.ceil(dt * 260));
+        for (let k = 0; k < dropsToSpawn; k++) {
+          if (this.list.length >= this.max) break;
+          const rx = player.x + (Math.random() - 0.5) * 28;
+          const rz = player.z + (Math.random() - 0.5) * 28;
+          const ry = player.y + 8 + Math.random() * 10;
+          this.list.push({
+            x: rx, y: ry, z: rz,
+            vx: -1.4,
+            vy: -22 - Math.random() * 5,
+            vz: -0.6,
+            size: 0.032,
+            stretchY: 0.58,
+            r: 0.78, g: 0.89, b: 1.04,
+            life: 0.85,
+            maxLife: 0.85,
+            gravity: 0,
+            isRain: true,
+            alpha: 0.52
+          });
+        }
+      }
+
       this.ambientTimer -= dt;
       if (this.ambientTimer > 0 || this.list.length > this.max - 40) return;
       const twilight = dayTime > 0.44 && dayTime < 0.98;
@@ -168,6 +219,33 @@
           p.x += (p.vx + Math.sin(p.floatPhase) * 0.22) * dt;
           p.y += (p.vy + Math.cos(p.floatPhase * 1.3) * 0.18) * dt;
           p.z += (p.vz + Math.cos(p.floatPhase) * 0.22) * dt;
+          continue;
+        }
+        if (p.isRain) {
+          const nx = p.x + p.vx * dt;
+          const ny = p.y + p.vy * dt;
+          const nz = p.z + p.vz * dt;
+          const hitId = world.getBlock(Math.floor(nx), Math.floor(ny), Math.floor(nz));
+          if (hitId !== BLOCK.AIR) {
+            // Spawn crisp micro water-splash rebound when rain hits ground or water!
+            if (Math.random() < 0.28 && this.list.length < this.max) {
+              this.list.push({
+                x: nx, y: Math.floor(ny) + 1.03, z: nz,
+                vx: (Math.random() - 0.5) * 1.4,
+                vy: 1.6 + Math.random() * 1.2,
+                vz: (Math.random() - 0.5) * 1.4,
+                size: 0.042,
+                r: 0.88, g: 0.96, b: 1.05,
+                life: 0.22,
+                maxLife: 0.22,
+                gravity: 14,
+                alpha: 0.72
+              });
+            }
+            this.list.splice(i, 1);
+            continue;
+          }
+          p.x = nx; p.y = ny; p.z = nz;
           continue;
         }
         p.vy -= p.gravity * dt;
