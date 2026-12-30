@@ -139,11 +139,14 @@
         amp = 15;
         offset = 26;
       }
-      // Make spawn area around (0,0) friendly above sea level
+      // Make spawn overlook friendly, carve a scenic mirror bay in front (+X/-Z), and lift dramatic alpine cliffs behind!
       const distSpawn = Math.hypot(wx, wz);
-      const spawnLift = Math.max(0, 1 - distSpawn / 28) * 5;
-      const h = Math.floor(offset + base * amp + hill * 4 + spawnLift);
-      return Math.max(6, Math.min(CHUNK_H - 14, h));
+      const spawnLift = Math.max(0, 1 - distSpawn / 24) * 5.2;
+      // Dramatic mountain ridge behind the bay for soaring reflections & silhouettes
+      const cliffBand = Math.max(0, (-wz - 34) / 28) * Math.max(0, 1 - Math.abs(wx - 22) / 55);
+      const ridgeLift = Math.min(26, cliffBand * cliffBand * 22 + Math.max(0, base) * cliffBand * 16);
+      const h = Math.floor(offset + base * amp + hill * 4 + spawnLift + ridgeLift);
+      return Math.max(6, Math.min(CHUNK_H - 12, h));
     }
 
     getChunk(cx, cz) {
@@ -237,6 +240,14 @@
           const topBlock = chunk.get(lx, h, lz);
           const r = hash2D(wx, wz, this.seed + 999);
 
+          // Floating Lily Pads on calm shallow water near shores!
+          if ((h === SEA_LEVEL - 1 || h === SEA_LEVEL - 2) && chunk.get(lx, SEA_LEVEL, lz) === BLOCK.WATER && chunk.get(lx, SEA_LEVEL + 1, lz) === BLOCK.AIR) {
+            if (r > 0.962) {
+              chunk.set(lx, SEA_LEVEL + 1, lz, BLOCK.LILY_PAD);
+              continue;
+            }
+          }
+
           // Riverside Sugar Cane / Reeds right near shorelines!
           if (h === SEA_LEVEL && (topBlock === BLOCK.SAND || topBlock === BLOCK.GRASS) && chunk.get(lx, h + 1, lz) === BLOCK.AIR) {
             if (r < 0.032) {
@@ -315,22 +326,170 @@
         }
         chunk.set(x, y + trunkH + 2, z, BLOCK.LEAVES_SPRUCE);
       } else {
-        // Oak or Birch
+        // Majestic taller Oak or Birch with lush multi-tiered canopy
         const isBirch = r > 0.65;
         const trunkBlock = isBirch ? BLOCK.WOOD_BIRCH : BLOCK.WOOD_OAK;
-        const trunkH = 4 + ((r * 3) | 0);
+        const trunkH = 5 + ((r * 3) | 0);
         for (let i = 0; i < trunkH; i++) chunk.set(x, y + i, z, trunkBlock);
-        for (let dy = -2; dy <= 1; dy++) {
-          const rad = dy <= 0 ? 2 : 1;
+        for (let dy = -3; dy <= 2; dy++) {
+          const rad = (dy >= -2 && dy <= 0) ? 2 : 1;
           for (let dx = -rad; dx <= rad; dx++) {
             for (let dz = -rad; dz <= rad; dz++) {
-              if (rad === 2 && Math.abs(dx) === 2 && Math.abs(dz) === 2 && (dy === 0 || ((dx + dz) & 1))) continue;
+              if (rad === 2 && Math.abs(dx) === 2 && Math.abs(dz) === 2 && (dy !== -1 || ((dx + dz) & 1))) continue;
+              if (dy === 2 && (Math.abs(dx) + Math.abs(dz) > 1)) continue;
               if (dx === 0 && dz === 0 && dy < 0) continue;
               const ty = y + trunkH + dy;
               if (ty < CHUNK_H && chunk.get(x + dx, ty, z + dz) === BLOCK.AIR) {
                 chunk.set(x + dx, ty, z + dz, BLOCK.LEAVES_OAK);
               }
             }
+          }
+        }
+      }
+    }
+
+    // Build a picturesque illuminated Rustic Lakeside Cottage & Lantern-lit Wooden Pier across the bay from spawn!
+    buildShowcaseLakesideVillage() {
+      // Find a scenic shore spot near (+16..+32, -26..-14) right beside the bay water
+      let bestX = null, bestZ = null, bestY = SEA_LEVEL + 1;
+      for (let wz = -28; wz <= -12; wz += 2) {
+        for (let wx = 10; wx <= 34; wx += 2) {
+          this.ensureChunk(World.chunkCoord(wx), World.chunkCoord(wz));
+          let topY = SEA_LEVEL;
+          for (let y = CHUNK_H - 6; y >= SEA_LEVEL; y--) {
+            const b = this.getBlock(wx, y, wz);
+            if (b === BLOCK.GRASS || b === BLOCK.SAND || b === BLOCK.STONE) { topY = y; break; }
+          }
+          // Prefer a gently elevated shore overlooking water toward spawn (0,0)
+          const hasWaterFront =
+            this.getBlock(wx - 6, SEA_LEVEL, wz + 6) === BLOCK.WATER ||
+            this.getBlock(wx - 5, SEA_LEVEL, wz + 8) === BLOCK.WATER ||
+            this.getBlock(wx, SEA_LEVEL, wz + 7) === BLOCK.WATER;
+          if (topY >= SEA_LEVEL + 1 && topY <= SEA_LEVEL + 5 && hasWaterFront) {
+            bestX = wx; bestZ = wz; bestY = topY;
+            break;
+          }
+        }
+        if (bestX !== null) break;
+      }
+
+      if (bestX === null) {
+        // Fallback: build directly on a cozy stilt platform over the bay at (22, SEA_LEVEL+1, -20)
+        bestX = 22; bestZ = -20; bestY = SEA_LEVEL + 1;
+      }
+
+      const set = (x, y, z, id) => {
+        if (this.deltas.has(x + ',' + y + ',' + z)) return;
+        this.setBlock(x, y, z, id, false);
+      };
+      const bx = bestX, by = bestY, bz = bestZ;
+
+      // 1. Cobblestone & Mossy Cobble foundation pilings down into the lakebed
+      for (let dx = -3; dx <= 3; dx++) {
+        for (let dz = -3; dz <= 3; dz++) {
+          for (let py = by; py >= SEA_LEVEL - 4; py--) {
+            const isCorner = Math.abs(dx) === 3 && Math.abs(dz) === 3;
+            const b = isCorner ? BLOCK.WOOD_OAK : ((dx + dz) % 3 === 0 ? BLOCK.MOSSY_COBBLE : BLOCK.COBBLESTONE);
+            set(bx + dx, py, bz + dz, b);
+          }
+          // Clear interior + roof airspace above foundation
+          for (let cy = by + 1; cy <= by + 9; cy++) set(bx + dx, cy, bz + dz, BLOCK.AIR);
+        }
+      }
+
+      // 2. Oak Planks floor + warm interior bookshelves & glowing floor-lamp hearth
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dz = -2; dz <= 2; dz++) {
+          set(bx + dx, by, bz + dz, BLOCK.PLANKS_OAK);
+        }
+      }
+
+      // 3. Timber-framed walls (y = by+1 .. by+4) with wide glowing Glass windows facing the bay!
+      for (let wy = 1; wy <= 4; wy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          for (let dz = -3; dz <= 3; dz++) {
+            const onEdgeX = Math.abs(dx) === 3;
+            const onEdgeZ = Math.abs(dz) === 3;
+            if (!onEdgeX && !onEdgeZ) continue;
+            if (onEdgeX && onEdgeZ) {
+              set(bx + dx, by + wy, bz + dz, BLOCK.WOOD_OAK);
+            } else if (wy === 1) {
+              set(bx + dx, by + wy, bz + dz, (dx + dz) % 2 === 0 ? BLOCK.COBBLESTONE : BLOCK.MOSSY_COBBLE);
+            } else if ((wy === 2 || wy === 3) && ((onEdgeZ && Math.abs(dx) <= 1) || (onEdgeX && Math.abs(dz) <= 1))) {
+              // Door opening on front (+Z) center, big glowing windows elsewhere!
+              if (dz === 3 && dx === 0) set(bx + dx, by + wy, bz + dz, BLOCK.AIR);
+              else set(bx + dx, by + wy, bz + dz, BLOCK.GLASS);
+            } else {
+              set(bx + dx, by + wy, bz + dz, BLOCK.PLANKS_OAK);
+            }
+          }
+        }
+      }
+
+      // Warm cozy golden interior Glowstone + Crafting Table + Bookshelves shining out through the windows!
+      set(bx, by + 3, bz, BLOCK.GLOWSTONE);
+      set(bx - 1, by + 2, bz, BLOCK.GLOWSTONE);
+      set(bx + 1, by + 2, bz, BLOCK.GLOWSTONE);
+      set(bx - 2, by + 1, bz - 2, BLOCK.BOOKSHELF);
+      set(bx - 1, by + 1, bz - 2, BLOCK.BOOKSHELF);
+      set(bx + 2, by + 1, bz - 2, BLOCK.CRAFTING_TABLE);
+
+      // 4. Sculpted Dark-Timber Pitched Gable Roof with overhanging eaves!
+      for (let step = 0; step <= 4; step++) {
+        const yRoof = by + 4 + step;
+        const halfW = 4 - step;
+        for (let dz = -4; dz <= 4; dz++) {
+          set(bx - halfW, yRoof, bz + dz, BLOCK.DARK_PLANKS);
+          set(bx + halfW, yRoof, bz + dz, BLOCK.DARK_PLANKS);
+          // Fill gable end walls cleanly
+          if (Math.abs(dz) === 3 && halfW > 1) {
+            for (let gx = -halfW + 1; gx <= halfW - 1; gx++) {
+              set(bx + gx, yRoof, bz + dz, BLOCK.PLANKS_OAK);
+            }
+          }
+        }
+      }
+      // Ridge beam & stone chimney!
+      for (let dz = -4; dz <= 4; dz++) set(bx, by + 8, bz + dz, BLOCK.WOOD_SPRUCE);
+      for (let cy = by + 1; cy <= by + 9; cy++) {
+        set(bx + 2, cy, bz - 2, cy === by + 9 ? BLOCK.BRICKS : BLOCK.COBBLESTONE);
+      }
+
+      // Glowing hanging Lanterns under front eaves!
+      set(bx - 2, by + 3, bz + 4, BLOCK.LANTERN);
+      set(bx + 2, by + 3, bz + 4, BLOCK.LANTERN);
+      set(bx - 4, by + 3, bz, BLOCK.LANTERN);
+
+      // 5. Lantern-Lit Wooden Pier extending out over the mirrored lake toward spawn!
+      const pierY = SEA_LEVEL + 1;
+      for (let step = 4; step <= 11; step++) {
+        const pz = bz + step;
+        for (let px = bx - 1; px <= bx + 1; px++) {
+          set(px, pierY, pz, BLOCK.PLANKS_OAK);
+          for (let cy = pierY + 1; cy <= pierY + 4; cy++) set(px, cy, pz, BLOCK.AIR);
+        }
+        // Timber pilings & warm glowing Lantern posts every 4 blocks!
+        if (step === 6 || step === 11) {
+          for (const side of [-1, 1]) {
+            for (let py = pierY; py >= SEA_LEVEL - 4; py--) set(bx + side, py, pz, BLOCK.WOOD_OAK);
+            if (step === 11 || side === -1) {
+              set(bx + side, pierY + 1, pz, BLOCK.WOOD_OAK);
+              set(bx + side, pierY + 2, pz, BLOCK.LANTERN);
+            }
+          }
+        }
+      }
+
+      // 6. Add two cozy warm Lantern posts right beside the spawn overlook so foreground glows warmly at sunset/night!
+      for (const [lx, lz] of [[3, -4], [-4, -3]]) {
+        this.ensureChunk(World.chunkCoord(lx), World.chunkCoord(lz));
+        for (let y = CHUNK_H - 6; y >= SEA_LEVEL + 1; y--) {
+          const b = this.getBlock(lx, y, lz);
+          if (b === BLOCK.GRASS || b === BLOCK.SAND) {
+            set(lx, y + 1, lz, BLOCK.MOSSY_COBBLE);
+            set(lx, y + 2, lz, BLOCK.WOOD_OAK);
+            set(lx, y + 3, lz, BLOCK.LANTERN);
+            break;
           }
         }
       }
@@ -525,9 +684,9 @@
 
       const getMatType = (id) => {
         if (id === BLOCK.WATER) return 3.0;
-        if (id === BLOCK.TALL_GRASS || id === BLOCK.FLOWER_RED || id === BLOCK.FLOWER_YELLOW || id === BLOCK.FLOWER_BLUE || id === BLOCK.SUGAR_CANE) return 1.0;
+        if (id === BLOCK.TALL_GRASS || id === BLOCK.FLOWER_RED || id === BLOCK.FLOWER_YELLOW || id === BLOCK.FLOWER_BLUE || id === BLOCK.SUGAR_CANE || id === BLOCK.LILY_PAD) return 1.0;
         if (id === BLOCK.LEAVES_OAK || id === BLOCK.LEAVES_SPRUCE) return 2.0;
-        if (id === BLOCK.TORCH || id === BLOCK.GLOWSTONE || id === BLOCK.LAVA) return 5.0;
+        if (id === BLOCK.TORCH || id === BLOCK.LANTERN || id === BLOCK.GLOWSTONE || id === BLOCK.LAVA) return 5.0;
         if (id === BLOCK.GLASS || id === BLOCK.ICE || id === BLOCK.DIAMOND_ORE || id === BLOCK.GOLD_ORE || id === BLOCK.IRON_ORE) return 4.0;
         if (id === BLOCK.GRASS) return 6.0;
         return 0.0;
@@ -545,7 +704,27 @@
             const wz = bz0 + lz;
             const mat = getMatType(id);
 
-            // Cross-quad blocks (flowers, tall grass, torches)
+            // Flat floating water-top blocks (Lily Pads!)
+            if (def.flatTop) {
+              const tIdx = def.faces[0];
+              const u0 = (tIdx % ATLAS_COLS) * du + eps;
+              const v0 = ((tIdx / ATLAS_COLS) | 0) * dv + eps;
+              const u1 = u0 + du - eps * 2;
+              const v1 = v0 + dv - eps * 2;
+              const lByte = chunk.light[chunk.idx(lx, y, lz)];
+              const sky = (lByte >> 4) / 15;
+              const blk = (lByte & 15) / 15;
+              const ly = y - 0.10;
+              pushVert(opData, wx, ly, wz, u0, v0, 0, 1, 0, sky, blk, 1.0, mat);
+              pushVert(opData, wx, ly, wz + 1, u0, v1, 0, 1, 0, sky, blk, 1.0, mat);
+              pushVert(opData, wx + 1, ly, wz + 1, u1, v1, 0, 1, 0, sky, blk, 1.0, mat);
+              pushVert(opData, wx, ly, wz, u0, v0, 0, 1, 0, sky, blk, 1.0, mat);
+              pushVert(opData, wx + 1, ly, wz + 1, u1, v1, 0, 1, 0, sky, blk, 1.0, mat);
+              pushVert(opData, wx + 1, ly, wz, u1, v0, 0, 1, 0, sky, blk, 1.0, mat);
+              continue;
+            }
+
+            // Cross-quad blocks (flowers, tall grass, torches, lanterns)
             if (def.cross) {
               const tIdx = def.faces[0];
               const u0 = (tIdx % ATLAS_COLS) * du + eps;

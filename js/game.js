@@ -22,7 +22,7 @@
       this.weather = 'sunny'; // 'sunny' | 'after_rain' | 'rain'
       this.sprintFactor = 0;
       this.renderDist = 5;
-      this.dayTime = 0.085; // golden morning sun angle for dramatic shadows & god rays
+      this.dayTime = 0.058; // dramatic golden-hour sun angle for blazing shafts & shadows
       this.time = 0;
       this.paused = true;
       this.started = false;
@@ -34,7 +34,7 @@
       this.player = {
         x: 0.5, y: 36, z: 0.5,
         vx: 0, vy: 0, vz: 0,
-        yaw: 0.4, pitch: -0.15,
+        yaw: 0.78, pitch: -0.10,
         onGround: false,
         flying: false,
         inWater: false,
@@ -135,7 +135,7 @@
         this._setupStarterInventory();
       }
 
-      // Pre-generate 3x3 chunk radius around player
+      // Pre-generate 3x3 chunk radius around player + build picturesque illuminated lakeside cottage & pier!
       const pcx = World.chunkCoord(Math.floor(this.player.x));
       const pcz = World.chunkCoord(Math.floor(this.player.z));
       for (let dx = -2; dx <= 2; dx++) {
@@ -143,6 +143,7 @@
           this.world.ensureChunk(pcx + dx, pcz + dz);
         }
       }
+      this.world.buildShowcaseLakesideVillage();
       this.entities.spawnInitialMobs(this.world, this.player);
       this._renderHotbar();
       this._renderStatusBars();
@@ -164,6 +165,7 @@
         this.hotbar[3] = { id: BLOCK.PLANKS_OAK, count: 16 };
         this.hotbar[4] = { id: BLOCK.COBBLESTONE, count: 12 };
         this.hotbar[5] = { id: BLOCK.COOKED_MEAT, count: 4 };
+        this.hotbar[6] = { id: BLOCK.LANTERN, count: 6 };
       }
     }
 
@@ -1151,7 +1153,7 @@
           nearWater: this.nearWaterFactor,
           isNight,
           altitude: this.player.y,
-          holdingTorch: !!(heldNow && heldNow.id === BLOCK.TORCH),
+          holdingTorch: !!(heldNow && (heldNow.id === BLOCK.TORCH || heldNow.id === BLOCK.LANTERN)),
           raining: isRaining
         });
 

@@ -396,22 +396,22 @@
     float handDist = length(vWorldPos - uCamPos);
     float handGlow = uHeldLight * pow(clamp(1.0 - handDist / 12.5, 0.0, 1.0), 1.85) * 0.95 * flicker;
 
-    // ============== #7 TRUE PLANAR MIRROR REFLECTION OPTICAL WATER ==============
+  // #7 TRUE PLANAR MIRROR REFLECTION OPTICAL WATER + HDR SUN GLITTER PATH
     if (mat > 2.5 && mat < 3.5) {
       vec3 wn = waterNormal(vWorldPos.xz, uTime);
       float ndv = max(dot(wn, V), 0.0);
-      // Strong physically-grounded Fresnel so lake acts as a shimmering mirror!
-      float fresnel = clamp(0.12 + 0.86 * pow(1.0 - ndv, 3.6), 0.10, 0.96);
+      // Realistic water Schlick Fresnel (crystal clear looking down, sharp mirror looking across!)
+      float fresnel = clamp(0.14 + 0.85 * pow(1.0 - ndv, 3.4), 0.12, 0.97);
 
       vec2 screenUv = gl_FragCoord.xy / uResolution;
       float bgZ = linearDepth(texture(uOpaqueDepth, screenUv).r);
       float surfZ = linearDepth(gl_FragCoord.z);
       float waterDepth = max(0.0, bgZ - surfZ);
 
-      // Sample REAL 3D PLANAR MIRROR REFLECTION (trees, hills, houses, mobs, clouds & sun!)
+      // Crisp 3D Planar Mirror Reflection (trees, cottage, glowing lanterns, mountains & sunset!)
       vec3 reflCol;
       if (uHasPlanarRefl > 0.5) {
-        float distortAmt = 0.048 * clamp(1.0 - vDist / 85.0, 0.25, 1.0);
+        float distortAmt = 0.022 * clamp(1.0 - vDist / 90.0, 0.30, 1.0);
         vec2 reflUv = vec2(screenUv.x, 1.0 - screenUv.y) + vec2(wn.x, wn.z) * distortAmt;
         reflUv = clamp(reflUv, vec2(0.004), vec2(0.996));
         reflCol = texture(uReflTex, reflUv).rgb;
@@ -419,38 +419,37 @@
         reflCol = sampleHdriSky(reflect(-V, wn));
       }
 
-      // Beer-Lambert optical water depth color (crystal turquoise shallows -> deep emerald sapphire)
-      float depthFactor = 1.0 - exp(-waterDepth * 0.40);
-      vec3 shallowCol = vec3(0.05, 0.58, 0.62) * mix(0.18, 1.05, uDaylight);
-      vec3 deepCol = vec3(0.02, 0.15, 0.32) * mix(0.16, 0.92, uDaylight);
+      // Rich Beer-Lambert optical water depth color (crystal aquamarine shallows -> deep moody emerald-navy)
+      float depthFactor = 1.0 - exp(-waterDepth * 0.44);
+      vec3 shallowCol = vec3(0.04, 0.54, 0.56) * mix(0.10, 0.88, uDaylight);
+      vec3 deepCol = vec3(0.012, 0.095, 0.21) * mix(0.10, 0.78, uDaylight);
       vec3 waterBody = mix(shallowCol, deepCol, depthFactor);
-      // #8 Subsurface scattering inside sunlit turquoise wave crests
-      float waveSss = pow(max(dot(-V, uLightDir), 0.0), 3.0) * 0.40 * uDaylight;
-      waterBody += vec3(0.04, 0.48, 0.45) * waveSss;
+      float waveSss = pow(max(dot(-V, uLightDir), 0.0), 3.2) * 0.45 * uDaylight;
+      waterBody += vec3(0.04, 0.52, 0.46) * waveSss;
 
-      // Dazzling sun/moon specular glitter trail across ripples
+      // Blazing HDR Sun & Moon Glitter Reflection Trail across waves!
       vec3 H = normalize(uLightDir + V);
-      float specSharp = pow(max(dot(wn, H), 0.0), 220.0) * (2.6 * uDaylight + 0.65);
-      float specSoft = pow(max(dot(wn, H), 0.0), 28.0) * 0.36 * uDaylight;
+      float specPeak = pow(max(dot(wn, H), 0.0), 320.0) * (7.5 * uDaylight + 1.4);
+      float specBroad = pow(max(dot(wn, H), 0.0), 36.0) * (0.75 * uDaylight + 0.12);
       float sh = calcShadow(vShadowPos, dot(wn, uLightDir)) * cloudShadow(vWorldPos);
 
-      vec3 col = mix(waterBody, reflCol, fresnel) + uSunColor * (specSharp + specSoft) * sh;
+      vec3 col = mix(waterBody, reflCol, fresnel) + uSunColor * (specPeak + specBroad) * sh;
 
-      // Animated white shoreline seafoam hugging sand & rocks
-      float foamWave = sin(vWorldPos.x * 3.2 + vWorldPos.z * 2.8 - uTime * 3.4) * 0.12
-                     + fbm2(vWorldPos.xz * 2.6 + vec2(uTime * 0.4)) * 0.26;
-      float foam = smoothstep(0.50, 0.06, waterDepth + foamWave) * smoothstep(0.0, 0.04, waterDepth);
-      col = mix(col, vec3(0.92, 0.97, 1.0) * mix(0.30, 1.06, uDaylight), foam * 0.72);
+      // Subtle organic shoreline foam hugging sand & rocks
+      float foamWave = sin(vWorldPos.x * 3.2 + vWorldPos.z * 2.8 - uTime * 3.4) * 0.10
+                     + fbm2(vWorldPos.xz * 2.6 + vec2(uTime * 0.4)) * 0.22;
+      float foam = smoothstep(0.42, 0.05, waterDepth + foamWave) * smoothstep(0.0, 0.03, waterDepth);
+      col = mix(col, vec3(0.88, 0.95, 1.0) * mix(0.22, 0.98, uDaylight), foam * 0.65);
 
-      // Warm torch reflection shimmer on water
-      col += vec3(1.22, 0.74, 0.34) * (blkLvl * 0.62 + handGlow * 0.58);
+      // Warm glowing lantern/torch sheen on water
+      col += vec3(1.75, 0.82, 0.26) * (pow(blkLvl, 1.75) * 0.78 + handGlow * 0.65);
 
       float fogF = clamp((vDist - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
       vec3 viewDir = normalize(vWorldPos - uCamPos);
-      vec3 fogCol = mix(uHorizon, uSunColor * 1.08, pow(max(dot(viewDir, uSunDir), 0.0), 5.0) * 0.36 * uDaylight);
-      col = mix(col, fogCol, fogF * fogF);
+      vec3 fogCol = mix(uHorizon, uSunColor * 1.15, pow(max(dot(viewDir, uSunDir), 0.0), 4.5) * 0.42 * uDaylight);
+      col = mix(col, fogCol, fogF * fogF * 0.82);
 
-      float alpha = clamp(mix(0.42, 0.95, max(depthFactor * 0.78, fresnel)) + foam * 0.35, 0.38, 0.98);
+      float alpha = clamp(mix(0.34, 0.96, max(depthFactor * 0.80, fresnel)) + foam * 0.35, 0.30, 0.98);
       fragColor = vec4(col, alpha);
       return;
     }
@@ -499,9 +498,10 @@
     float dampSurface = max(shoreWet * 0.75, uWetness * 0.45 * step(0.65, skyLvl));
     float wetness = max(dampSurface, rainPuddle);
 
-    // Wet surfaces darken & become richly saturated, while puddles flatten normal & drop roughness to mirror gloss!
-    albedo *= mix(1.0, 0.66, wetness);
-    smoothPbr = mix(smoothPbr, 0.96, max(rainPuddle, shoreWet * 0.5));
+    // Wet surfaces darken richly (warm damp golden tone along beaches, glossy deep wet on rain puddles!)
+    albedo *= mix(vec3(1.0), vec3(0.78, 0.74, 0.66), shoreWet * 0.85);
+    albedo *= mix(1.0, 0.68, max(rainPuddle, uWetness * 0.45 * step(0.65, skyLvl)));
+    smoothPbr = mix(smoothPbr, 0.96, max(rainPuddle, shoreWet * 0.42));
     if (rainPuddle > 0.05) {
       vec3 puddleN = (uRaining > 0.5) ? waterNormal(vWorldPos.xz * 1.4, uTime) : vec3(0.0, 1.0, 0.0);
       N = normalize(mix(N, puddleN, rainPuddle * 0.92));
@@ -517,55 +517,56 @@
       ? (pow(max(dot(-V, uLightDir), 0.0), 3.0) * 0.72 + 0.16 * max(uLightDir.y, 0.0)) * shadow * uDaylight * skyLvl
       : 0.0;
 
-    // Warm sunlit diffuse vs cool sapphire-indigo hemisphere ambient
-    float weatherSunDim = mix(1.0, 0.58, uRaining);
-    vec3 directLight = uSunColor * wrapDiffuse * shadow * skyLvl * mix(0.24, 1.34, uDaylight) * weatherSunDim;
-    vec3 skyAmbTop = mix(vec3(0.09, 0.14, 0.28), vec3(0.42, 0.62, 0.96), uDaylight);
-    vec3 skyAmbBot = mix(vec3(0.05, 0.07, 0.12), vec3(0.36, 0.34, 0.28), uDaylight);
-    vec3 ambient = mix(skyAmbBot, skyAmbTop, N.y * 0.5 + 0.5) * (0.19 + skyLvl * 0.52);
+    // 8:1 PHOTOREALISTIC CINEMA LIGHTING RATIO (Deep Cool Shadows vs Blazing Golden HDR Sunlight!)
+    float weatherSunDim = mix(1.0, 0.48, uRaining);
+    vec3 directLight = uSunColor * wrapDiffuse * shadow * skyLvl * mix(0.20, 2.65, uDaylight) * weatherSunDim;
+    vec3 skyAmbTop = mix(vec3(0.045, 0.075, 0.18), vec3(0.24, 0.42, 0.76), uDaylight);
+    vec3 skyAmbBot = mix(vec3(0.025, 0.038, 0.08), vec3(0.22, 0.20, 0.16), uDaylight);
+    vec3 ambient = mix(skyAmbBot, skyAmbTop, N.y * 0.5 + 0.5) * (0.10 + skyLvl * 0.30);
 
-    float dirAccent = geomN.y > 0.5 ? 1.05 : (geomN.y < -0.5 ? 0.68 : (abs(geomN.x) > 0.5 ? 0.90 : 0.96));
+    float dirAccent = geomN.y > 0.5 ? 1.06 : (geomN.y < -0.5 ? 0.62 : (abs(geomN.x) > 0.5 ? 0.88 : 0.95));
 
-    float totalWarmLight = max(pow(blkLvl, 1.3) * 1.28 * flicker, handGlow);
-    vec3 torchLight = vec3(1.50, 0.80, 0.32) * totalWarmLight;
+    // Cozy sculpted amber-orange lantern / torch / glowstone illumination (preserves wood & stone grain!)
+    float totalWarmLight = max(pow(blkLvl, 1.85) * 1.55 * flicker, handGlow * 1.35);
+    vec3 torchLight = vec3(1.95, 0.82, 0.24) * totalWarmLight;
 
-    float aoRich = pow(ao, 1.22);
-    vec3 totalLight = (ambient * dirAccent + directLight + vec3(0.55, 0.86, 0.22) * sss) * aoRich + torchLight;
+    float aoRich = pow(ao, 1.42);
+    vec3 totalLight = (ambient * dirAccent + directLight + vec3(0.75, 1.08, 0.24) * sss * 1.35) * aoRich + torchLight;
     vec3 lit = albedo * totalLight;
 
     // #3 + #5 PBR Roughness Specular + Mirror Puddle HDRI Reflection!
     if (smoothPbr > 0.12 || (mat > 3.5 && mat < 4.5)) {
       vec3 H = normalize(uLightDir + V);
-      float shininess = mix(16.0, 180.0, smoothPbr);
-      float specStrength = mix(0.08, 1.25, smoothPbr) * (0.40 + metalPbr * 0.85);
+      float shininess = mix(18.0, 220.0, smoothPbr);
+      float specStrength = mix(0.10, 2.4, smoothPbr) * (0.45 + metalPbr * 0.95);
       float spec = pow(max(dot(N, H), 0.0), shininess) * specStrength * shadow * uDaylight * skyLvl * weatherSunDim;
       vec3 specCol = mix(uSunColor, albedo * 1.4, metalPbr);
       lit += specCol * spec;
 
-      // Mirror-glossy sky & cloud reflections inside rain puddles, wet shoreline, glass & ice!
-      float puddleFresnel = clamp(0.06 + 0.90 * pow(1.0 - max(dot(N, V), 0.0), 4.0), 0.0, 0.95);
+      float puddleFresnel = clamp(0.08 + 0.90 * pow(1.0 - max(dot(N, V), 0.0), 3.6), 0.0, 0.96);
       vec3 envRefl = sampleHdriSky(reflect(-V, N));
-      float reflAmt = max(rainPuddle * puddleFresnel * 0.88, smoothPbr * puddleFresnel * 0.32 * skyLvl);
-      lit = mix(lit, envRefl, clamp(reflAmt, 0.0, 0.86));
+      float reflAmt = max(rainPuddle * puddleFresnel * 0.92, smoothPbr * puddleFresnel * 0.34 * skyLvl);
+      lit = mix(lit, envRefl, clamp(reflAmt, 0.0, 0.90));
     }
 
     // Underwater sunlight caustics on submerged seabed
     if (vWorldPos.y < 21.95 && skyLvl > 0.2 && uDaylight > 0.1) {
       float depthFade = clamp(1.0 - (22.0 - vWorldPos.y) * 0.11, 0.15, 1.0);
       float caust = caustic(vWorldPos.xz * 0.85 + vWorldPos.y * 0.25, uTime) * max(N.y, 0.22);
-      lit += vec3(0.32, 0.86, 0.98) * caust * 0.48 * uDaylight * shadow * depthFade;
+      lit += vec3(0.32, 0.92, 1.05) * caust * 0.65 * uDaylight * shadow * depthFade;
     }
 
+    // True HDR Emissive Bloom Sources (Lanterns, Torches, Glowstone, Lava, Glowing Diamond Ore!)
     if (mat > 4.5 || emitPbr > 0.05) {
-      float eBoost = (mat > 4.5) ? 1.48 * flicker : (emitPbr * 1.18);
-      lit = max(lit, albedo * eBoost + albedo * emitPbr * 0.6);
+      float eBoost = (mat > 4.5) ? 3.2 * flicker : (emitPbr * 2.4);
+      lit = max(lit, albedo * eBoost + albedo * emitPbr * 1.1);
     }
 
-    // Altitude-aware valley mist + warm solar aerial perspective
+    // Crisp Atmospheric Aerial Perspective (keeps foreground & midground punchy, soft golden haze only in distance!)
     float fogFactor = clamp((vDist - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
-    fogFactor = fogFactor * fogFactor * mix(0.86, 0.96, uRaining);
-    float valley = clamp((27.0 - vWorldPos.y) / 14.0, 0.0, 1.0) * clamp((vDist - 18.0) / 55.0, 0.0, 1.0) * (0.20 + uWetness * 0.14);
-    float totalFog = clamp(fogFactor + valley, 0.0, 0.94);
+    fogFactor = fogFactor * fogFactor * mix(0.76, 0.92, uRaining);
+    float valley = clamp((25.5 - vWorldPos.y) / 14.0, 0.0, 1.0) * clamp((vDist - 26.0) / 62.0, 0.0, 1.0) * (0.16 + uWetness * 0.14);
+    float totalFog = clamp(fogFactor + valley, 0.0, 0.90);
     vec3 viewDir = normalize(vWorldPos - uCamPos);
     float sunAlign = pow(max(dot(viewDir, uSunDir), 0.0), 5.0);
     vec3 fogCol = mix(uHorizon, uSunColor * 1.12, sunAlign * 0.44 * uDaylight * weatherSunDim);
@@ -697,10 +698,10 @@
     float sunDot = dot(dir, uSunDir);
     if (sunDot > 0.0) {
       float rainDim = 1.0 - uRaining * 0.65;
-      col += uSunColor * pow(sunDot, 6.0) * 0.38 * (0.25 + uDaylight * 0.75) * rainDim;
-      col += vec3(1.1, 0.96, 0.74) * pow(sunDot, 85.0) * 1.15 * rainDim;
+      col += uSunColor * pow(sunDot, 5.5) * 0.55 * (0.25 + uDaylight * 0.75) * rainDim;
+      col += vec3(1.4, 1.12, 0.78) * pow(sunDot, 72.0) * 1.85 * rainDim;
       if (sunDot > 0.9942 && uRaining < 0.5) {
-        col = mix(col, vec3(1.85, 1.72, 1.38), smoothstep(0.9942, 0.9968, sunDot));
+        col = mix(col, vec3(7.5, 6.2, 4.2), smoothstep(0.9942, 0.9968, sunDot));
       }
     }
 
@@ -785,12 +786,17 @@
   precision highp float;
   in vec2 vUv;
   uniform sampler2D uScene;
+  uniform float uIsHdr;
   out vec4 fragColor;
   void main() {
     vec3 c = texture(uScene, vUv).rgb;
     float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    float knee = smoothstep(0.70, 1.12, lum);
-    fragColor = vec4(c * knee, 1.0);
+    float lo = (uIsHdr > 0.5) ? 1.02 : 0.70;
+    float hi = (uIsHdr > 0.5) ? 2.40 : 1.12;
+    float knee = smoothstep(lo, hi, lum);
+    // Softly cap extreme HDR bloom spikes so halos glow like velvet cinema silk
+    vec3 outC = min(c, vec3(5.0)) * knee;
+    fragColor = vec4(outC, 1.0);
   }`;
 
   const BLUR_FS = `#version 300 es
@@ -917,51 +923,49 @@
       }
     }
 
-    // Dual-Pass Soft Cinema Bloom
+    // Dual-Pass Velvet HDR Cinema Bloom
     vec3 bloom = texture(uBloom, uv).rgb;
-    col += bloom * 0.45;
+    col += bloom * 0.42;
 
-    // ============== #10 DRAMATIC 36-TAP VOLUMETRIC CREPUSCULAR GOD RAYS ==============
+    // ============== #10 DRAMATIC 48-TAP VOLUMETRIC CREPUSCULAR GOD RAYS ==============
     if (uSunVisible > 0.01 && uRaining < 0.85) {
-      vec2 stepUv = (uSunScreen - uv) * (1.0 / 36.0);
+      vec2 stepUv = (uSunScreen - uv) * (1.0 / 48.0);
       vec2 sampleUv = uv + stepUv * ign;
       float decay = 1.0;
       float shafts = 0.0;
-      for (int i = 0; i < 36; i++) {
+      for (int i = 0; i < 48; i++) {
         if (sampleUv.x > 0.0 && sampleUv.x < 1.0 && sampleUv.y > 0.0 && sampleUv.y < 1.0) {
-          float skyMask = step(0.9982, texture(uOpaqueDepth, sampleUv).r);
+          float skyMask = step(0.9975, texture(uOpaqueDepth, sampleUv).r);
           shafts += skyMask * decay;
         }
         sampleUv += stepUv;
-        decay *= 0.948;
+        decay *= 0.958;
       }
-      shafts /= 36.0;
-      vec2 dSun = (uv - uSunScreen) * vec2(1.45, 1.0);
-      float radialFalloff = exp(-length(dSun) * 1.25);
+      shafts /= 48.0;
+      vec2 dSun = (uv - uSunScreen) * vec2(1.35, 1.0);
+      float radialFalloff = exp(-length(dSun) * 1.12);
       float rainAtten = 1.0 - uRaining * 0.65;
-      col += uSunColor * shafts * radialFalloff * uSunVisible * (0.85 + uDaylight * 0.45) * rainAtten;
+      col += uSunColor * shafts * radialFalloff * uSunVisible * (1.15 + uDaylight * 0.55) * rainAtten;
     }
 
-    // ============== #12 CINEMA FILM COLOR GRADING (ACES + SPLIT-TONE + S-CURVE) ==============
-    col *= mix(1.04, 1.10, uDaylight);
+    // ============== #12 TRUE HDR ACES FILMIC + CINEMA COLOR GRADING ==============
+    col *= mix(0.95, 1.02, uDaylight);
     col = aces(col);
 
-    // Rich filmic saturation & weather-adapted split-toning
+    // Rich photographic saturation & subtle S-curve film punch
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    float sat = mix(1.20, 1.06, uRaining);
+    float sat = mix(1.16, 1.05, uRaining);
     col = mix(vec3(luma), col, sat);
+    col = mix(col, col * col * (3.0 - 2.0 * col), 0.16);
 
-    // Gentle S-curve micro-contrast for cinema punch
-    col = mix(col, col * col * (3.0 - 2.0 * col), 0.18);
-
-    // Kodak Warm Golden Highlights / Cool Teal-Indigo Shadows
-    vec3 coolShadow = mix(vec3(-0.010, 0.004, 0.020), vec3(-0.008, 0.006, 0.028), uWetness);
-    vec3 warmHigh = mix(vec3(0.018, 0.008, -0.008), vec3(0.004, 0.008, 0.014), uRaining);
-    col += mix(coolShadow, warmHigh, smoothstep(0.16, 0.78, luma));
+    // Kodak Warm Golden Highlights / Deep Cool Teal-Indigo Shadows
+    vec3 coolShadow = mix(vec3(-0.012, 0.005, 0.024), vec3(-0.008, 0.008, 0.032), uWetness);
+    vec3 warmHigh = mix(vec3(0.022, 0.009, -0.010), vec3(0.004, 0.008, 0.014), uRaining);
+    col += mix(coolShadow, warmHigh, smoothstep(0.15, 0.78, luma));
 
     // Crisp cinema lens vignette
     vec2 vc = vUv * 2.0 - 1.0;
-    col *= clamp(1.0 - dot(vc, vc) * 0.11, 0.78, 1.0);
+    col *= clamp(1.0 - dot(vc, vc) * 0.13, 0.76, 1.0);
 
     fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }`;
@@ -986,6 +990,8 @@
       this.shaderPreset = 'ultra';
       this.motionBlurEnabled = true;
       this.shadowSize = 2048;
+      // Enable TRUE 16-bit Floating-Point HDR Framebuffers when supported by GPU!
+      this.hasHdrFbo = !!(gl.getExtension('EXT_color_buffer_float') && gl.getExtension('OES_texture_float_linear'));
 
       this.shadowProg = this._createProgram(SHADOW_VS, SHADOW_FS);
       this.chunkProg = this._createProgram(CHUNK_VS, CHUNK_FS);
@@ -1102,7 +1108,11 @@
       const makeColorTex = (tw, th) => {
         const tex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        if (this.hasHdrFbo) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, tw, th, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        }
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1182,7 +1192,10 @@
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      // Bounded 3-level mipmaps (64->32->16->8px) eliminate distant pixel shimmer with zero cross-tile bleeding!
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -1379,7 +1392,7 @@
 
       const shaderLevel = this.shaderPreset === 'classic' ? 0.0 : (this.shaderPreset === 'balanced' ? 1.0 : 2.0);
       const enableShadows = this.shaderPreset !== 'classic';
-      const heldLight = (selectedBlock === BLOCK.TORCH || selectedBlock === BLOCK.GLOWSTONE) ? 1.0 : 0.0;
+      const heldLight = (selectedBlock === BLOCK.TORCH || selectedBlock === BLOCK.LANTERN || selectedBlock === BLOCK.GLOWSTONE) ? 1.0 : 0.0;
       const wetness = weather === 'rain' ? 1.0 : (weather === 'after_rain' ? 0.88 : 0.0);
       const raining = weather === 'rain' ? 1.0 : 0.0;
 
@@ -1595,6 +1608,7 @@
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
         gl.uniform1i(gl.getUniformLocation(this.bloomExtractProg, 'uScene'), 0);
+        gl.uniform1f(gl.getUniformLocation(this.bloomExtractProg, 'uIsHdr'), this.hasHdrFbo ? 1.0 : 0.0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
 
         for (let pass = 0; pass < 2; pass++) {
@@ -2058,15 +2072,18 @@
       }
 
       const verts = [];
-      const dl = 0.52 + sky.daylight * 0.52;
+      const dl = 0.36 + sky.daylight * 0.62;
+      const sunTintR = dl * (0.76 + sky.sunColor[0] * 0.28);
+      const sunTintG = dl * (0.76 + sky.sunColor[1] * 0.26);
+      const sunTintB = dl * (0.82 + sky.sunColor[2] * 0.20);
       const addBox = (xf, cx, cy, cz, sx, sy, sz, r, g, b, emissive = false) => {
-        const mult = emissive ? 1.0 : dl;
         for (let f = 0; f < 6; f++) {
           const face = CUBE_FACES[f];
-          const sh = (emissive ? (0.88 + face.shade * 0.15) : face.shade) * mult;
+          const sh = emissive ? (0.9 + face.shade * 0.15) : face.shade;
+          const mr = emissive ? 1.0 : sunTintR, mg = emissive ? 1.0 : sunTintG, mb = emissive ? 1.0 : sunTintB;
           const pts = face.v.map(p => xf(cx + (p[0] - 0.5) * sx, cy + (p[1] - 0.5) * sy, cz + (p[2] - 0.5) * sz));
           for (const k of [0, 1, 2, 0, 2, 3]) {
-            verts.push(pts[k][0], pts[k][1], pts[k][2], r * sh, g * sh, b * sh, 1.0);
+            verts.push(pts[k][0], pts[k][1], pts[k][2], r * sh * mr, g * sh * mg, b * sh * mb, 1.0);
           }
         }
       };
