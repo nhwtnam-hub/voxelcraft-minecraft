@@ -3,143 +3,132 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VoxelCraft — Minecraft 3D Trình Duyệt</title>
+  <title>TerraReal 3D — Giả Lập Thế Giới Thực</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <canvas id="game-canvas"></canvas>
-  <div id="crosshair"></div>
-  <div id="damage-flash"></div>
-  <div id="toast"></div>
+  <canvas id="sim-canvas"></canvas>
 
-  <div id="top-bar">
-    <div id="debug-hud"></div>
-    <div id="controls-hint">
-      <kbd>WASD</kbd> Đi · <kbd>Shift</kbd> Chạy · <kbd>Space</kbd> Nhảy/Bay · <kbd>E</kbd> Chế tạo · <kbd>G</kbd> Giờ · <kbd>R</kbd> Thời tiết · <kbd>F3</kbd> FPS · <kbd>ESC</kbd> Menu
+  <!-- Subtle Top-Left Environment Telemetry Pill -->
+  <div id="hud-top" class="hud-layer">
+    <div class="glass-pill telemetry-pill">
+      <span class="brand-dot"></span>
+      <span class="brand-name">TerraReal 3D</span>
+      <span class="sep"></span>
+      <span id="hud-clock">07:20</span>
+      <span class="sep"></span>
+      <span id="hud-weather">Nắng đẹp</span>
+      <span class="sep"></span>
+      <span id="hud-alt">Độ cao 5.1m</span>
+      <span class="sep"></span>
+      <span id="hud-mode">Đi bộ</span>
+      <span class="sep"></span>
+      <span id="hud-fps">60 FPS</span>
+      <span id="hud-hdr" class="hdr-badge">HDR 16F</span>
     </div>
-  </div>
 
-  <div id="hud-bottom">
-    <div id="item-label"></div>
-    <div id="status-bars">
-      <div class="bar-group" id="health-bar"></div>
-      <div class="bar-group" id="hunger-bar"></div>
-    </div>
-    <div id="hotbar"></div>
-  </div>
-
-  <!-- Title & Pause Menu -->
-  <div id="menu-overlay" class="overlay">
-    <div class="menu-card">
-      <div class="game-logo">
-        <h1>VOXELCRAFT</h1>
-        <p id="menu-subtitle">Thế giới khối vuông 3D — Sinh tồn &amp; Sáng tạo</p>
+    <!-- Top-Right Scenic Camera Viewpoints & Audio/Photo Quick Buttons -->
+    <div class="top-right-group">
+      <div class="glass-pill view-pills" title="Chuyển góc nhìn nhanh (Phím 1-4)">
+        <button class="chip-btn active" data-view="0">1 · Đồi Ngắm Hồ</button>
+        <button class="chip-btn" data-view="1">2 · Cầu Gỗ</button>
+        <button class="chip-btn" data-view="2">3 · Biệt Thự</button>
+        <button class="chip-btn" data-view="3">4 · Flycam</button>
       </div>
-
-      <button id="btn-play" class="btn btn-primary">▶ Bắt đầu chơi</button>
-
-      <div class="setting-row">
-        <span>Chế độ chơi</span>
-        <select id="sel-mode">
-          <option value="survival">Sinh tồn (Survival)</option>
-          <option value="creative">Sáng tạo (Creative — Bay &amp; Full Block)</option>
-        </select>
-      </div>
-
-      <div class="setting-row">
-        <span>Đồ họa Shader</span>
-        <select id="sel-shader">
-          <option value="ultra" selected>✨ Siêu thực Ultra 5.0 (12 Kỹ thuật + Nước gương)</option>
-          <option value="balanced">🌤 Cân bằng (Nước gương + Bóng 1K)</option>
-          <option value="classic">🧱 Cổ điển (Nhẹ nhất)</option>
-        </select>
-      </div>
-
-      <div class="setting-row">
-        <span>Thời tiết (phím R)</span>
-        <select id="sel-weather">
-          <option value="sunny" selected>☀ Nắng đẹp (Nước gương + God Rays)</option>
-          <option value="after_rain">💧 Sau cơn mưa (Vũng nước bóng gương)</option>
-          <option value="rain">🌧 Mưa rào (Hạt mưa + Sóng vũng + Sấm)</option>
-        </select>
-      </div>
-
-      <div class="setting-row">
-        <span>Motion Blur (Mờ chuyển động)</span>
-        <select id="sel-blur">
-          <option value="on" selected>⚡ Bật (Mượt &amp; Cảm giác tốc độ)</option>
-          <option value="off">Tắt</option>
-        </select>
-      </div>
-
-      <div class="setting-row">
-        <span>Tầm nhìn (Chunks): <b id="lbl-render">5</b></span>
-        <input id="rng-render" type="range" min="3" max="8" value="5" />
-      </div>
-
-      <div class="setting-row">
-        <span>Hạt giống thế giới (Seed)</span>
-        <input id="inp-seed" type="text" value="2026" maxlength="20" />
-      </div>
-
-      <div class="btn-row">
-        <button id="btn-time" class="btn">☀ Đổi Ngày / Đêm</button>
-        <button id="btn-mute" class="btn">🔊 Âm thanh: Bật</button>
-      </div>
-      <div class="btn-row">
-        <button id="btn-music" class="btn">🎵 Nhạc nền: Bật</button>
-        <button id="btn-save" class="btn">💾 Lưu thế giới</button>
-      </div>
-      <button id="btn-new" class="btn btn-danger">🌍 Tạo thế giới mới</button>
-
-      <div class="key-legend">
-        <div><b>WASD / Shift</b>: Đi / Chạy nhanh</div>
-        <div><b>Space (x2)</b>: Nhảy / Bay (Sáng tạo)</div>
-        <div><b>Chuột trái</b>: Đào khối / Đánh quái</div>
-        <div><b>Chuột phải</b>: Đặt khối / Kích TNT</div>
-        <div><b>1–9 / Cuộn chuột</b>: Chọn vật phẩm</div>
-        <div><b>E / F3 / M</b>: Chế tạo / FPS / Tắt tiếng</div>
+      <div class="glass-pill icon-pills">
+        <button id="btn-audio" class="icon-btn active" title="Bật/Tắt Âm Thanh Thiên Nhiên (V)">🔊</button>
+        <button id="btn-music" class="icon-btn active" title="Bật/Tắt Nhạc Piano (N)">♪</button>
+        <button id="btn-photo" class="icon-btn" title="Chế Độ Chụp Ảnh / Ẩn Giao Diện (H)">📷</button>
       </div>
     </div>
   </div>
 
-  <!-- Inventory & Crafting Modal -->
-  <div id="inv-modal" class="hidden">
-    <div class="inv-panel">
-      <div class="inv-header">
-        <div class="inv-tabs">
-          <button id="tab-craft" class="tab-btn active">⚒ Chế tạo &amp; Túi đồ</button>
-          <button id="tab-creative" class="tab-btn">🧱 Kho khối (Sáng tạo)</button>
+  <!-- Ephemeral Toast Notice -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Subtle Center Reticle (only visible when pointer locked & walking) -->
+  <div id="reticle" class="reticle hidden"></div>
+
+  <!-- Bottom Minimalist Cinema Controls Dock -->
+  <div id="hud-bottom" class="hud-layer">
+    <div class="glass-dock">
+      <!-- Time of Day Scrubber + Quick Presets -->
+      <div class="dock-section time-section">
+        <button id="btn-time-play" class="mini-btn active" title="Tự động chạy thời gian (T)">▶</button>
+        <div class="slider-wrap">
+          <div class="slider-labels">
+            <span>Thời gian</span>
+            <span id="time-phase-label">Bình minh vàng</span>
+          </div>
+          <input id="time-slider" type="range" min="0" max="1000" value="305" />
         </div>
-        <button id="btn-close-inv" class="btn" style="padding:5px 12px;font-size:13px;">Đóng (E)</button>
+        <div class="preset-group">
+          <button class="chip-btn" data-time="0.295">Bình minh</button>
+          <button class="chip-btn" data-time="0.50">Trưa</button>
+          <button class="chip-btn" data-time="0.715">Hoàng hôn</button>
+          <button class="chip-btn" data-time="0.94">Đêm sao</button>
+        </div>
       </div>
-      <div class="inv-body">
-        <div id="inv-section-craft">
-          <div class="section-title">Công thức chế tạo (nhấn để chế tạo ngay)</div>
-          <div id="recipe-list" class="recipe-grid"></div>
-        </div>
-        <div id="inv-section-creative" style="display:none;">
-          <div class="section-title">Nhấn vào khối để đưa vào ô Hotbar đang chọn</div>
-          <div id="creative-list" class="palette-grid"></div>
-        </div>
-        <div>
-          <div class="section-title">Thanh Hotbar hiện tại (nhấn để chọn ô)</div>
-          <div id="inv-hotbar" class="inv-hotbar-preview"></div>
-        </div>
-        <div>
-          <div class="section-title">Kho đồ dự trữ (nhấn để đổi lên ô Hotbar đang chọn)</div>
-          <div id="inv-storage" class="palette-grid"></div>
-        </div>
+
+      <div class="dock-divider"></div>
+
+      <!-- Weather & Simulation Toggles -->
+      <div class="dock-section toggles-section">
+        <button id="btn-weather" class="action-btn" title="Đổi thời tiết (R)">☀ Nắng đẹp</button>
+        <button id="btn-fly" class="action-btn" title="Chế độ bay Flycam (F)">✈ Flycam</button>
+        <button id="btn-lantern" class="action-btn" title="Bật/Tắt đèn cầm tay (L)">🏮 Đèn</button>
+        <button id="btn-blur" class="action-btn active" title="Motion Blur điện ảnh (M)">◎ Blur</button>
+      </div>
+    </div>
+
+    <div class="controls-hint">
+      <span><b>WASD</b> Di chuyển</span>
+      <span><b>Shift</b> Chạy nhanh</span>
+      <span><b>Space</b> Nhảy / Bơi</span>
+      <span><b>Kéo chuột / Click</b> Nhìn quanh</span>
+      <span><b>F</b> Flycam</span>
+      <span><b>R</b> Thời tiết</span>
+      <span><b>G</b> Ánh sáng</span>
+      <span><b>H</b> Ẩn HUD</span>
+    </div>
+  </div>
+
+  <!-- Photo Mode Exit Pill (shown only when HUD is hidden via H) -->
+  <div id="photo-exit" class="photo-exit hidden">
+    Nhấn <b>H</b> để hiện lại giao diện
+  </div>
+
+  <!-- Clean Welcome / Pause Overlay over Live 3D Real-World Vista -->
+  <div id="overlay" class="overlay">
+    <div class="welcome-card">
+      <div class="welcome-badge">TRUE HDR 16-BIT · REAL-WORLD WEBGL2 ENGINE</div>
+      <h1>TerraReal 3D</h1>
+      <p class="welcome-sub">
+        Giả lập thiên nhiên thế giới thực — thung lũng núi tuyết Alps, hồ nước phản chiếu gương phẳng,
+        biệt thự kính ven hồ, rừng thông &amp; sồi hữu cơ, động vật hoang dã và âm thanh thiên nhiên chân thực.
+      </p>
+
+      <div class="feature-pills">
+        <span>Hồ Gương Phản Chiếu</span>
+        <span>Bóng Đổ Mềm 2K</span>
+        <span>Vũng Nước Mưa PBR</span>
+        <span>Tia Nắng God Rays</span>
+        <span>Ánh Sáng Xuyên Lá SSS</span>
+        <span>Âm Thanh Thiên Nhiên 3D</span>
+      </div>
+
+      <button id="btn-enter" class="primary-cta">Khám phá thế giới</button>
+      <div class="welcome-foot">
+        Dùng <b>WASD</b> đi bộ · <b>F</b> bay Flycam · <b>R</b> đổi thời tiết · <b>G</b> đổi giờ nắng · <b>H</b> chụp ảnh toàn màn hình
       </div>
     </div>
   </div>
 
   <script src="js/noise.js"></script>
-  <script src="js/blocks.js"></script>
   <script src="js/audio.js"></script>
-  <script src="js/world.js"></script>
-  <script src="js/entities.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/textures_real.js"></script>
+  <script src="js/world_sim.js"></script>
+  <script src="js/renderer_sim.js"></script>
+  <script src="js/sim_main.js"></script>
 </body>
 </html>
